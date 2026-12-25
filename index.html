@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>わたしの頁</title>
+<style>
+  body {
+    margin: 0;
+    padding: 4rem 1.5rem;
+    background: #f6f7f4;
+    color: #26332d;
+    font-family: "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+    line-height: 1.9;
+  }
+  main { max-width: 34rem; margin: 0 auto; }
+  h1 { margin: 0 0 3rem; font-size: 2.25rem; line-height: 1.4; }
+  h2 { margin: 0 0 0.5rem; font-size: 1rem; color: #2f6b52; }
+  section { margin-bottom: 2.5rem; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 0.6rem 0; border-bottom: 1px solid #d3dad4; font-size: 1.25rem; }
+  p { margin: 0; font-size: 1.25rem; }
+
+  /* 下の端を歩く黒い猫 */
+  body { padding-bottom: 6rem; }
+  #neko {
+    position: fixed; left: 0; bottom: 0; z-index: 10;
+    width: 64px; height: 48px; padding: 0; border: 0;
+    background: none; cursor: pointer;
+  }
+  #neko svg { display: block; width: 100%; height: 100%; }
+  #neko.hidari svg { transform: scaleX(-1); }
+  #neko:focus-visible { outline: 2px solid #2f6b52; outline-offset: 2px; border-radius: 8px; }
+  #neko .ashi { transform-box: fill-box; transform-origin: 50% 0; animation: aruku 0.6s ease-in-out infinite alternate; }
+  #neko .ashi.b { animation-direction: alternate-reverse; }
+  #neko .shippo { transform-box: fill-box; transform-origin: 100% 100%; animation: furu 1.2s ease-in-out infinite alternate; }
+  #neko.tomaru .ashi { animation-play-state: paused; }
+  @keyframes aruku { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+  @keyframes furu { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
+  #fukidashi {
+    position: fixed; left: 8px; bottom: 58px; z-index: 11;
+    max-width: min(18rem, calc(100vw - 16px)); box-sizing: border-box;
+    padding: 0.5rem 0.9rem; border: 1px solid #26332d; border-radius: 1rem;
+    background: #fff; color: #26332d; font-size: 1rem; line-height: 1.6;
+  }
+  #fukidashi[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    #neko .ashi, #neko .shippo { animation: none; }
+  }
+  .tenki { margin: 0 0 2rem; padding-bottom: 0.6rem; border-bottom: 1px solid #d3dad4; font-size: 1rem; color: #2f6b52; }
+</style>
+</head>
+<body>
+<main>
+  <!-- 東京の今日の天気。頁を開くたびに Open-Meteo から取り直す -->
+  <p id="tenki" class="tenki">東京の天気を読んでいます…</p>
+
+  <h1>わたしの頁</h1>
+
+  <section>
+    <h2>好きな物</h2>
+    <!-- 仮の中身。自分の好きな物に書きかえる -->
+    <ul>
+      <li>ねこ</li>
+      <li>あたたかいお茶</li>
+      <li>夕方の散歩</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>今作りたい物</h2>
+    <!-- 仮の中身。今作りたい物を一行で書く -->
+    <p>毎日の小さなことを書きとめる、メモの道具。</p>
+  </section>
+
+  <section>
+    <h2>さいきんの覚え書き</h2>
+    <!-- memo.md の最後の三行の写し -->
+    <ul id="oboegaki">
+      <li>2026-12-25 猫が来た</li>
+      <li>2026-12-25 猫の先生の2回目の授業</li>
+    </ul>
+  </section>
+</main>
+
+<!-- 下の端を歩く黒い猫。絵はこの頁の中で描いている -->
+<button id="neko" type="button" aria-label="黒い猫。押すと覚え書きを一つ出す">
+  <svg viewBox="0 0 64 48" aria-hidden="true">
+    <path class="shippo" d="M13 27 C6 25 3 18 6 9" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round"/>
+    <rect class="ashi" x="15" y="31" width="4" height="14" rx="2" fill="#111"/>
+    <rect class="ashi b" x="21" y="31" width="4" height="14" rx="2" fill="#111"/>
+    <rect class="ashi b" x="35" y="31" width="4" height="14" rx="2" fill="#111"/>
+    <rect class="ashi" x="41" y="31" width="4" height="14" rx="2" fill="#111"/>
+    <ellipse cx="29" cy="28" rx="18" ry="9" fill="#111"/>
+    <circle cx="49" cy="20" r="9" fill="#111"/>
+    <polygon points="41,15 43,5 49,12" fill="#111"/>
+    <polygon points="50,12 55,5 57,15" fill="#111"/>
+    <circle cx="46" cy="19" r="1.6" fill="#f2d24b"/>
+    <circle cx="53" cy="19" r="1.6" fill="#f2d24b"/>
+  </svg>
+</button>
+<div id="fukidashi" role="status" hidden></div>
+
+<script>
+  // 黒い猫を下の端で行ったり来たりさせ、押すと覚え書きを一つ出す
+  (function () {
+    var neko = document.getElementById("neko");
+    var fuki = document.getElementById("fukidashi");
+    var HABA = 64, HAYASA = 40; // 猫の幅(px)と速さ(px/秒)
+    var x = 0, muki = 1, mae = null, tomatta = false, matsu = null, saigo = -1;
+    var shizuka = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function oku() { neko.style.transform = "translateX(" + x + "px)"; }
+
+    function ippo(ima) {
+      if (mae !== null && !tomatta) {
+        var dt = Math.min((ima - mae) / 1000, 0.1);
+        var hashi = Math.max(document.documentElement.clientWidth - HABA, 0);
+        x += muki * HAYASA * dt;
+        if (x >= hashi) { x = hashi; muki = -1; }
+        if (x <= 0) { x = 0; muki = 1; }
+        neko.classList.toggle("hidari", muki < 0);
+        oku();
+      }
+      mae = ima;
+      requestAnimationFrame(ippo);
+    }
+
+    neko.addEventListener("click", function () {
+      var gyou = document.querySelectorAll("#oboegaki li");
+      var bun = "まだ覚え書きがないよ";
+      if (gyou.length) {
+        var i = Math.floor(Math.random() * gyou.length);
+        if (gyou.length > 1 && i === saigo) i = (i + 1) % gyou.length; // 同じ物を続けない
+        saigo = i;
+        bun = gyou[i].textContent;
+      }
+      fuki.textContent = bun;
+      fuki.hidden = false;
+      // 吹き出しを猫の上に置く（画面からはみ出さないようにする）
+      var haba = document.documentElement.clientWidth;
+      var hidari = x + HABA / 2 - fuki.offsetWidth / 2;
+      hidari = Math.max(8, Math.min(hidari, haba - fuki.offsetWidth - 8));
+      fuki.style.left = hidari + "px";
+
+      tomatta = true;
+      neko.classList.add("tomaru");
+      clearTimeout(matsu);
+      matsu = setTimeout(function () {
+        fuki.hidden = true;
+        tomatta = false;
+        neko.classList.remove("tomaru");
+      }, 4000);
+    });
+
+    if (shizuka) {
+      // 動きを減らす設定の時は、右下に座っているだけにする
+      x = Math.max(document.documentElement.clientWidth - HABA - 16, 0);
+      oku();
+    } else {
+      requestAnimationFrame(ippo);
+    }
+  })();
+</script>
+<script>
+  // 東京の今日の天気と気温を Open-Meteo から取る（鍵も登録も要らない）
+  (function () {
+    var basho = document.getElementById("tenki");
+    var url = "https://api.open-meteo.com/v1/forecast"
+      + "?latitude=35.6895&longitude=139.6917"
+      + "&current=temperature_2m,weather_code"
+      + "&daily=weather_code,temperature_2m_max,temperature_2m_min"
+      + "&timezone=Asia%2FTokyo&forecast_days=1";
+
+    // 天気の番号（WMO）を言葉に直す
+    function kotoba(n) {
+      if (n === 0) return "快晴";
+      if (n === 1) return "晴れ";
+      if (n === 2) return "晴れ時々くもり";
+      if (n === 3) return "くもり";
+      if (n === 45 || n === 48) return "霧";
+      if (n >= 51 && n <= 57) return "霧雨";
+      if (n >= 61 && n <= 67) return "雨";
+      if (n >= 71 && n <= 77) return "雪";
+      if (n >= 80 && n <= 82) return "にわか雨";
+      if (n === 85 || n === 86) return "にわか雪";
+      if (n >= 95) return "雷雨";
+      return "不明";
+    }
+
+    fetch(url, { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        basho.textContent = "東京の今日: " + kotoba(d.daily.weather_code[0])
+          + "　最高 " + Math.round(d.daily.temperature_2m_max[0]) + "℃"
+          + " / 最低 " + Math.round(d.daily.temperature_2m_min[0]) + "℃"
+          + "　（今 " + Math.round(d.current.temperature_2m) + "℃・" + kotoba(d.current.weather_code) + "）";
+      })
+      .catch(function () {
+        basho.textContent = "東京の天気を読めませんでした（つながりを確かめてください）";
+      });
+  })();
+</script>
+</body>
+</html>
